@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Miss You</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0d0005;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    font-family: 'Georgia', serif;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  #container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+
+  .word {
+    position: absolute;
+    font-style: italic;
+    white-space: nowrap;
+    pointer-events: none;
+    color: #ff69b4;
+    text-shadow: 0 0 6px rgba(255,105,180,0.6);
+    opacity: 0;
+    transform: translate(var(--sx), var(--sy));
+    animation: flyIn var(--dur) ease-in forwards;
+  }
+
+  @keyframes flyIn {
+    0%   { opacity: 0;   transform: translate(var(--sx), var(--sy)) scale(0.5); }
+    15%  { opacity: 1; }
+    70%  { opacity: 1;   transform: translate(0px, 0px) scale(1); }
+    100% { opacity: 0;   transform: translate(0px, 0px) scale(1); }
+  }
+
+  #big-text {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-size: clamp(26px, 8vw, 56px);
+    color: #ff69b4;
+    font-style: italic;
+    text-align: center;
+    text-shadow:
+      0 0 10px rgba(255,105,180,1),
+      0 0 30px rgba(255,105,180,0.7),
+      0 0 70px rgba(255,20,147,0.4);
+    z-index: 10;
+    pointer-events: none;
+    transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s ease;
+    opacity: 0;
+    letter-spacing: 2px;
+  }
+
+  #big-text.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 28px;
+    width: 100%;
+    text-align: center;
+    color: rgba(255,105,180,0.45);
+    font-size: 13px;
+    font-style: italic;
+    z-index: 5;
+    animation: pulse 3s ease-in-out infinite;
+    transition: opacity 0.5s;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+  }
+</style>
+</head>
+<body>
+
+<div id="container"></div>
+<div id="big-text">I miss you so much</div>
+<div id="hint">tap anywhere ✦</div>
+
+<script>
+const container = document.getElementById('container');
+const bigText   = document.getElementById('big-text');
+const hint      = document.getElementById('hint');
+
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+const sizes = [11, 13, 15, 17, 19, 21, 24];
+
+// Spawn a word that starts from a random edge position
+// and ends up near the CENTER of the screen
+function spawnWord(overrideDest) {
+  const el = document.createElement('div');
+  el.className = 'word';
+  el.textContent = 'I miss you';
+
+  const size = sizes[Math.floor(Math.random() * sizes.length)];
+  const dur  = (Math.random() * 2.5 + 2.5).toFixed(2);
+
+  // destination: clustered around center with small random offset
+  const cx = W() / 2, cy = H() / 2;
+  const destX = cx + (Math.random() - 0.5) * W() * 0.55;
+  const destY = cy + (Math.random() - 0.5) * H() * 0.7;
+
+  // source: from any screen edge
+  const edge = Math.floor(Math.random() * 4);
+  let srcX, srcY;
+  switch (edge) {
+    case 0: srcX = Math.random() * W(); srcY = -40; break;         // top
+    case 1: srcX = Math.random() * W(); srcY = H() + 40; break;    // bottom
+    case 2: srcX = -100;               srcY = Math.random() * H(); break; // left
+    case 3: srcX = W() + 100;          srcY = Math.random() * H(); break; // right
+  }
+
+  // offset from dest to src (CSS will animate FROM sx,sy TO 0,0)
+  const sx = srcX - destX;
+  const sy = srcY - destY;
+
+  el.style.cssText = `
+    left: ${destX}px;
+    top: ${destY}px;
+    font-size: ${size}px;
+    --sx: ${sx}px;
+    --sy: ${sy}px;
+    --dur: ${dur}s;
+  `;
+
+  container.appendChild(el);
+  setTimeout(() => el.remove(), parseFloat(dur) * 1000 + 200);
+}
+
+// Continuous spawning
+function scheduleSpawn() {
+  const batch = Math.floor(Math.random() * 3) + 1;
+  for (let i = 0; i < batch; i++) {
+    setTimeout(spawnWord, i * 80);
+  }
+  setTimeout(scheduleSpawn, Math.random() * 400 + 150);
+}
+scheduleSpawn();
+
+// Click → big text + burst from click point converging to center
+let hideTimer = null;
+
+document.body.addEventListener('click', (e) => {
+  hint.style.opacity = '0';
+
+  // burst 14 words from clicked spot flying toward center area
+  for (let i = 0; i < 14; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'word';
+      el.textContent = 'I miss you';
+      const size = sizes[Math.floor(Math.random() * sizes.length)];
+      const dur = '2';
+
+      const cx = W() / 2, cy = H() / 2;
+      const destX = cx + (Math.random() - 0.5) * W() * 0.4;
+      const destY = cy + (Math.random() - 0.5) * H() * 0.4;
+
+      const sx = e.clientX - destX;
+      const sy = e.clientY - destY;
+
+      el.style.cssText = `
+        left: ${destX}px;
+        top: ${destY}px;
+        font-size: ${size}px;
+        --sx: ${sx}px;
+        --sy: ${sy}px;
+        --dur: ${dur}s;
+      `;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }, i * 35);
+  }
+
+  if (hideTimer) clearTimeout(hideTimer);
+  bigText.classList.add('show');
+  hideTimer = setTimeout(() => bigText.classList.remove('show'), 2800);
+});
+</script>
+</body>
+</html>
